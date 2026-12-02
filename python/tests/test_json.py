@@ -18,6 +18,36 @@ def test_json_match_base():
     assert result[1]["score"] == 1.0
 
 
+@pytest.mark.parametrize(
+    ("value", "reference", "expected"),
+    [
+        (1, True, 0),
+        (False, 0, 0),
+        ({"flags": [False]}, {"flags": [0]}, 0),
+        ({"flags": [True], "count": 1}, {"count": 1.0, "flags": [True]}, 1),
+    ],
+)
+def test_json_match_boolean_number_values(value, reference, expected):
+    evaluator = create_json_match_evaluator(aggregator="all")
+    result = evaluator(outputs={"value": value}, reference_outputs={"value": reference})
+    assert result[0]["score"] == expected
+
+
+@pytest.mark.parametrize(
+    ("list_match_mode", "expected"),
+    [("same_elements", 1), ("subset", 1), ("superset", 1), ("ordered", 0)],
+)
+def test_json_match_pairs_booleans_and_numbers_by_type(list_match_mode, expected):
+    evaluator = create_json_match_evaluator(
+        list_match_mode=list_match_mode, aggregator="all", list_aggregator="all"
+    )
+    result = evaluator(
+        outputs=[{"value": True}, {"value": 1}],
+        reference_outputs=[{"value": 1}, {"value": True}],
+    )
+    assert result[0]["score"] == expected
+
+
 @pytest.mark.langsmith
 def test_json_match_mix():
     outputs = {"a": "Mango, Bananas", "b": 2}

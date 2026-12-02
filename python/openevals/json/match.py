@@ -41,6 +41,22 @@ USER_PROMPT = """Please evaluate the accuracy of the following output keys accor
 </Expected Outputs>"""
 
 
+def _json_equal(left: object, right: object) -> bool:
+    """Compare JSON values with distinct boolean and number types."""
+    if isinstance(left, bool) or isinstance(right, bool):
+        return left is right
+    if isinstance(left, dict) and isinstance(right, dict):
+        return left.keys() == right.keys() and all(
+            _json_equal(value, right[key]) for key, value in left.items()
+        )
+    if isinstance(left, list) and isinstance(right, list):
+        return len(left) == len(right) and all(
+            _json_equal(left_item, right_item)
+            for left_item, right_item in zip(left, right)
+        )
+    return left == right
+
+
 def _validate_parameters(
     *,
     judge: Optional[Union[ModelClient, BaseChatModel]],
@@ -138,7 +154,9 @@ def _prepare_parameters(
                             and key not in exclude_keys
                             and key not in rubric
                         ):
-                            match_score += int(ref_item[key] == output_item[key])
+                            match_score += int(
+                                _json_equal(ref_item[key], output_item[key])
+                            )
 
                     # If this is the best match so far, update
                     if match_score > best_match_score:
@@ -191,7 +209,7 @@ def _prepare_parameters(
                             for key, value in reference_outputs[ref_idx].items()
                             if key not in exclude_keys and key not in rubric
                         }
-                        if output_item_for_match == reference_item_for_match:
+                        if _json_equal(output_item_for_match, reference_item_for_match):
                             candidate_matches[i] = ref_idx
                             candidate_references.remove(ref_idx)
                             break
@@ -220,7 +238,9 @@ def _prepare_parameters(
                                 and key not in exclude_keys
                                 and key not in rubric
                             ):
-                                match_score += int(output_item[key] == ref_item[key])
+                                match_score += int(
+                                    _json_equal(output_item[key], ref_item[key])
+                                )
 
                         # If this is the best match so far, update
                         if match_score > best_match_score:
@@ -276,10 +296,8 @@ def _prepare_parameters(
         if raw_key not in reference_outputs:
             scores[raw_key] = 0
             continue
-        if key not in rubric and reference_outputs[raw_key] == value:
-            scores[raw_key] = 1
-        elif key not in rubric:
-            scores[raw_key] = 0
+        if key not in rubric:
+            scores[raw_key] = int(_json_equal(reference_outputs[raw_key], value))
         else:
             key_criteria = rubric[key]
             formatted_rubric += f"Key: {key}, Criteria: {key_criteria}\n"

@@ -17,6 +17,17 @@ async def test_json_match_base():
     assert result[1]["score"] == 1.0
 
 
+@pytest.mark.asyncio
+async def test_json_match_boolean_number_values():
+    evaluator = create_async_json_match_evaluator(
+        aggregator="all", list_aggregator="all"
+    )
+    result = await evaluator(
+        outputs=[{"v": True}, {"v": 1}], reference_outputs=[{"v": 1}, {"v": 1}]
+    )
+    assert result[0]["score"] == 0
+
+
 @pytest.mark.langsmith
 @pytest.mark.asyncio
 async def test_json_match_mix():
